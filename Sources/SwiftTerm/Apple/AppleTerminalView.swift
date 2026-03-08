@@ -12,6 +12,9 @@ import CoreText
 #if canImport(ImageIO)
 import ImageIO
 #endif
+#if os(macOS)
+import ObjectiveC
+#endif
 import SwiftUI
 
 #if os(iOS) || os(visionOS)
@@ -79,6 +82,35 @@ struct ViewLineInfo {
 }
 
 extension TerminalView {
+#if os(macOS)
+    private static var forceTransparentBackgroundKey: UInt8 = 0
+
+    /// Forces the terminal default background to remain transparent on macOS.
+    /// Explicit ANSI background colors emitted by terminal apps still render normally.
+    public var forceTransparentBackground: Bool {
+        get {
+            (objc_getAssociatedObject(self, &TerminalView.forceTransparentBackgroundKey) as? Bool) ?? false
+        }
+        set {
+            objc_setAssociatedObject(
+                self,
+                &TerminalView.forceTransparentBackgroundKey,
+                newValue,
+                .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+            )
+
+            guard newValue else { return }
+            nativeBackgroundColor = TTColor.transparent()
+            layer?.backgroundColor = TTColor.transparent().cgColor
+        }
+    }
+#else
+    public var forceTransparentBackground: Bool {
+        get { false }
+        set { }
+    }
+#endif
+
     typealias CellDimension = CGSize
     
     func resetCaches ()
@@ -130,6 +162,12 @@ extension TerminalView {
         }
         terminal.backgroundColor = Color.defaultBackground
         terminal.foregroundColor = Color.defaultForeground
+        if forceTransparentBackground {
+            nativeBackgroundColor = TTColor.transparent()
+            #if os(macOS)
+            layer?.backgroundColor = TTColor.transparent().cgColor
+            #endif
+        }
 
         selection = SelectionService(terminal: terminal)
         
@@ -303,7 +341,13 @@ extension TerminalView {
     }
 
     public func setBackgroundColor(source: Terminal, color: Color) {
-        // Can not implement this until I change the color to not be this struct
+        if forceTransparentBackground && color == Color.defaultBackground {
+            nativeBackgroundColor = TTColor.transparent()
+            #if os(macOS)
+            layer?.backgroundColor = TTColor.transparent().cgColor
+            #endif
+            return
+        }
         nativeBackgroundColor = TTColor.make (color: color)
         colorsChanged()
     }

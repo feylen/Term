@@ -273,7 +273,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     func setupOptions ()
     {
         setupOptions (width: getEffectiveWidth (size: bounds.size), height: bounds.height)
-        layer?.backgroundColor = nativeBackgroundColor.cgColor
+        layer?.backgroundColor = forceTransparentBackground ? TTColor.transparent().cgColor : nativeBackgroundColor.cgColor
     }
 
     /// This controls whether the backspace should send ^? or ^H, the default is ^?
